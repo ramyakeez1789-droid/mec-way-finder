@@ -1,0 +1,216 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>MEC Way Finder – Mahendra Engineering College</title>
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns=%27http://www.w3.org/2000/svg%27 viewBox=%270 0 100 100%27%3E%3Ctext y=%27.9em%27 font-size=%2790%27%3E%F0%9F%A7%AD%3C/text%3E%3C/svg%3E">
+<meta name="description" content="Interactive 3D campus map of Mahendra Engineering College. Search buildings, labs and departments and get walking routes.">
+<link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:wght@700;800&family=Instrument+Sans:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+:root{--out:#e6e1ce;--lawn:#d8d2a8;--surface:#ffffff;--panel:rgba(255,255,255,.93);--ink:#10231f;--muted:#566b66;--line:#cbd8d3;--accent:#0b7a6b;--accent-ink:#ffffff;--route:#e4572e;
+box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px);color-scheme:light}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--out:#111a16;--lawn:#34402e;--surface:#16231f;--panel:rgba(16,26,24,.93);--ink:#e8f1ee;--muted:#9fb3ad;--line:#2d423c;--accent:#3cc2ae;--accent-ink:#06201b;--route:#ff8a63;color-scheme:dark}}
+:root[data-theme="dark"]{--out:#111a16;--lawn:#34402e;--surface:#16231f;--panel:rgba(16,26,24,.93);--ink:#e8f1ee;--muted:#9fb3ad;--line:#2d423c;--accent:#3cc2ae;--accent-ink:#06201b;--route:#ff8a63;color-scheme:dark}
+*{box-sizing:border-box}
+html,body{height:100%;margin:0}
+body{background:var(--out);color:var(--ink);font:400 15px/1.5 "Instrument Sans",system-ui,-apple-system,"Segoe UI",sans-serif;overflow:hidden}
+#app{position:relative;height:100%}
+#stage{position:absolute;inset:0}
+#stage canvas{display:block;width:100%;height:100%;touch-action:none}
+.glass{background:var(--panel);border:1px solid var(--line);border-radius:12px;backdrop-filter:blur(8px)}
+:focus-visible{outline:3px solid var(--accent);outline-offset:2px}
+button{font:inherit;font-weight:600;color:var(--ink);background:transparent;border:1px solid var(--line);border-radius:10px;min-height:42px;padding:0 14px;cursor:pointer}
+button.pri{background:var(--accent);color:var(--accent-ink);border-color:var(--accent)}
+.brand{position:absolute;left:12px;top:calc(12px + env(safe-area-inset-top,0px));width:206px;padding:7px 12px;font:800 1.05rem "Bricolage Grotesque",system-ui,sans-serif;line-height:1.15}
+.brand small{display:block;font:500 .68rem "Instrument Sans",system-ui,sans-serif;color:var(--muted)}
+.top{position:absolute;left:230px;right:12px;top:calc(12px + env(safe-area-inset-top,0px));display:flex;gap:8px;align-items:flex-start}
+.search{flex:1;position:relative}
+.search input{width:100%;min-height:46px;font:inherit;color:var(--ink);background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:0 14px}
+.results{position:absolute;left:0;right:0;top:50px;overflow:hidden;display:none}
+.results button{display:block;width:100%;text-align:left;border:0;border-radius:0;border-bottom:1px solid var(--line);min-height:46px}
+.results small{display:block;color:var(--muted);font-weight:400}
+.chips{position:absolute;left:12px;right:12px;top:calc(72px + env(safe-area-inset-top,0px));display:flex;gap:8px;flex-wrap:wrap}
+.chips button,.chips label{background:var(--panel);min-height:38px;display:inline-flex;align-items:center;gap:8px;padding:0 14px;border:1px solid var(--line);border-radius:10px;font-weight:600;cursor:pointer}
+.chips button[aria-pressed="true"]{background:var(--accent);color:var(--accent-ink);border-color:var(--accent)}
+.drawer{position:absolute;left:12px;top:calc(120px + env(safe-area-inset-top,0px));width:280px;max-height:50%;overflow:auto;padding:8px;display:none}
+.drawer button{display:block;width:100%;text-align:left;border:0;min-height:40px}
+.card{position:absolute;left:12px;bottom:calc(12px + env(safe-area-inset-bottom,0px));width:min(390px,calc(100% - 24px));padding:16px}
+.card h2{font:800 1.3rem "Bricolage Grotesque",system-ui,sans-serif;margin:0}
+.card p{margin:4px 0 10px;color:var(--muted)}
+.row{display:flex;gap:8px;flex-wrap:wrap}
+.card a{display:inline-flex;align-items:center;min-height:42px;padding:0 14px;border-radius:10px;font-weight:600;text-decoration:none;color:var(--accent);border:1px solid var(--line)}
+.sum{margin-top:10px;padding-top:10px;border-top:1px solid var(--line)}
+.sum b{font:800 1.4rem "Bricolage Grotesque",system-ui,sans-serif}
+.legend{position:absolute;right:12px;bottom:calc(12px + env(safe-area-inset-bottom,0px));padding:12px 14px}
+.legend div{display:flex;align-items:center;gap:8px;margin:4px 0}
+.legend i{width:16px;height:16px;border-radius:50%;display:inline-block;border:2px solid #fff}
+.you{width:46px;padding:0}
+@media(max-width:760px){.brand{display:none}.top{left:12px}.legend{display:none}.card{bottom:calc(8px + env(safe-area-inset-bottom,0px))}}
+</style>
+</head>
+<body>
+<div id="app">
+ <div id="stage"></div>
+ <div class="brand glass">MEC Way Finder<small>Mahendra Engineering College</small></div>
+ <div class="top">
+  <button id="explore" class="glass" aria-expanded="false">Explore</button>
+  <div class="search"><input id="q" type="search" placeholder="Search a building, lab or department" aria-label="Search locations" autocomplete="off"><div class="results glass" id="res"></div></div>
+  <button id="you" class="glass you" aria-label="Show my location" title="Show my location">◎</button>
+ </div>
+ <div class="chips" id="chips"></div>
+ <div class="drawer glass" id="drawer"></div>
+ <div class="card glass" id="card" aria-live="polite"></div>
+ <div class="legend glass" aria-label="Legend"><b>Legend</b>
+  <div><i style="background:#2f7df6"></i>You</div><div><i style="background:#1fa855"></i>Start</div><div><i style="background:#e03b3b"></i>End</div><div><i style="background:#8a6fd1"></i>Selected</div><div><i style="background:#f2b400"></i>Stop</div></div>
+</div>
+<script src="https://cdn.jsdelivr.net/npm/three@0.128.0/build/three.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/controls/OrbitControls.js"></script>
+<script>
+/* Positions are metres east (x) and south (z) of a reference point, traced from satellite views and checked against GPS readings. */
+var COL={Academic:0xd98b6a,Facility:0xe3b54f,Hostel:0xd4789a,Landmark:0xe05a4f,Playground:0x7cc27a};
+var P=[
+ {id:"main",name:"Main Campus",s:"Main Campus",cat:"Academic",h:12,r:[[-69,-16,10,95]],hole:[-52,-1,2,75],d2:"The main courtyard building with the ponds in its garden.",tags:["Main Building"]},
+ {id:"annex",name:"Annex Building",s:"Annex",cat:"Academic",h:10,r:[[-78,-182,-13,-60]],hole:[-63,-151,-20,-72],d2:"Annex building with two courtyard gardens.",tags:[]},
+ {id:"library",name:"Library, TCL Lab, Counselling and Placement",s:"Library & TCL Lab",cat:"Facility",h:9,r:[[8,-109,49,-68]],d2:"Library, TCL Lab, counselling and placement cell.",tags:["Library","TCL Lab","Counselling","Placement"]},
+ {id:"agri",name:"Agriculture Lab",s:"Agriculture Lab",cat:"Academic",h:8,r:[[4,-150,39,-126]],d2:"Agriculture lab, white roof beside the blue sheds.",tags:["Agriculture"]},
+ {id:"civil",name:"Civil Lab",s:"Civil Lab",cat:"Academic",h:7,r:[[-51,-211,-20,-185]],d2:"Civil lab in the walled compound just north of the Annex Building.",tags:["Civil"]},
+ {id:"girls",name:"Girls Hostel",s:"Girls Hostel",cat:"Hostel",h:12,r:[[64,-82,104,-32]],hole:[72,-74,96,-42],d2:"Hostel for girls.",tags:["Hostel"]},
+ {id:"play",name:"Playground",s:"Playground",cat:"Playground",h:.7,r:[[12,-37,57,9]],d2:"Playground with court markings.",tags:["Ground","Court"]},
+ {id:"wait",name:"Waiting Hall",s:"Waiting Hall",cat:"Facility",h:6,r:[[109,-56,190,-32]],d2:"Waiting hall for visitors, long building beside the main road.",tags:["Visitors"]},
+ {id:"ef",name:"E Block and F Block",s:"E & F Blocks",cat:"Academic",h:12,r:[[148,65,164,112],[168,65,184,112],[188,65,197,112]],d2:"E Block and F Block, the white building for first year students.",tags:["E Block","F Block","White Building","First year","Physics Lab","Chemistry Lab","Aerospace Engineering","Faculty Room","Classrooms"]},
+ {id:"mba",name:"MBA Building (Arangam)",s:"MBA Building",cat:"Academic",h:9,r:[[180,16,195,62]],d2:"The Arangam building beside the Food Court.",tags:["MBA Department","Ramakrishna Arangam","Vivekananda Arangam","Yoga Hall","Arangam"]},
+ {id:"ias",name:"IAS Coaching Centre",s:"IAS Centre",cat:"Academic",h:6,r:[[246,28,258,48]],d2:"IAS coaching centre. Position is approximate.",tags:["IAS"]},
+ {id:"food",name:"Food Court",s:"Food Court",cat:"Facility",h:6,r:[[200,12,244,60]],d2:"Canteen and food court.",tags:["Canteen","FC"]},
+ {id:"xerox",name:"Xerox and Stationery Shop",s:"Xerox Shop",cat:"Facility",h:4,r:[[250,14,262,24]],d2:"Photocopies and stationery. Position is approximate.",tags:["Xerox","Stationery"]},
+ {id:"mit2",name:"MIT Second Campus",s:"MIT Second Campus",cat:"Academic",h:12,r:[[390,-161,434,-36]],hole:[400,-130,424,-70],d2:"Second campus building of Mahendra Institute of Technology.",tags:["MIT"]},
+ {id:"gate",name:"Main Gate",s:"Main Gate",cat:"Landmark",h:6,r:[[522,-43,538,-8]],d2:"Main gate where the campus road meets the highway.",tags:["Entrance","Gate"]}
+];
+var FILL=[[[61,-121,99,-84],10],[[57,-178,105,-127],9],[[293,-96,324,-28],10],[[342,-97,374,-32],9]];
+var LAT0=11.4768,LNG0=77.9998;
+P.forEach(function(p){var r=p.r,a=r[0],b=r[r.length-1];p.x=(a[0]+b[2])/2;p.z=(a[1]+b[3])/2;p.lat=LAT0-p.z/110574;p.lng=LNG0+p.x/109100});
+function byId(i){return P.filter(function(p){return p.id===i})[0]}
+function dist(a,b){return Math.hypot(a.x-b.x,a.z-b.z)}
+function css(v){return getComputedStyle(document.documentElement).getPropertyValue(v).trim()}
+function $(i){return document.getElementById(i)}
+function esc(s){return String(s).replace(/&/g,"&amp;").replace(/</g,"&lt;")}
+
+var stage=$("stage"),scene=new THREE.Scene(),camera=new THREE.PerspectiveCamera(45,1,1,6000),renderer=new THREE.WebGLRenderer({antialias:true});
+renderer.setPixelRatio(Math.min(devicePixelRatio,2));stage.appendChild(renderer.domElement);renderer.shadowMap.enabled=true;renderer.shadowMap.type=THREE.PCFSoftShadowMap;
+var controls=new THREE.OrbitControls(camera,renderer.domElement);controls.enableDamping=true;controls.maxPolarAngle=Math.PI/2.15;controls.minDistance=40;controls.maxDistance=2600;
+scene.add(new THREE.HemisphereLight(0xffffff,0x6b7a62,.95));var sun=new THREE.DirectionalLight(0xffffff,.7);sun.position.set(-90,520,230);sun.target.position.set(210,0,-40);scene.add(sun,sun.target);sun.castShadow=true;sun.shadow.mapSize.set(2048,2048);var sc=sun.shadow.camera;sc.left=-520;sc.right=520;sc.top=360;sc.bottom=-360;sc.near=100;sc.far=1400;sun.shadow.bias=-.0006;
+function slab(x0,z0,x1,z1,y,col){var m=new THREE.Mesh(new THREE.BoxGeometry(x1-x0,.4,z1-z0),new THREE.MeshLambertMaterial({color:col}));m.position.set((x0+x1)/2,y,(z0+z1)/2);m.receiveShadow=true;scene.add(m);return m}
+var outM=slab(-3000,-3000,3000,3000,-.3,0x888888),lawnM=slab(-230,-230,660,160,-.1,0x888888);
+function theme(){var o=new THREE.Color(css("--out"));scene.background=o;scene.fog=new THREE.Fog(o,1800,4200);outM.material.color.copy(o);lawnM.material.color.set(css("--lawn"));tint()}
+matchMedia("(prefers-color-scheme:dark)").addListener(function(){setTimeout(theme,60)});theme();
+
+function road(ax,az,bx,bz,w,col){var L=Math.hypot(bx-ax,bz-az),m=new THREE.Mesh(new THREE.BoxGeometry(L,.5,w),new THREE.MeshLambertMaterial({color:col}));
+ m.position.set((ax+bx)/2,.2,(az+bz)/2);m.rotation.y=-Math.atan2(bz-az,bx-ax);m.receiveShadow=true;scene.add(m)}
+function rz(x){return 4-(x-89)*.0555}
+road(-15,rz(-15),535,rz(535),13,0x6c7470);road(5,-200,5,125,8,0x737b77);road(640,-56,380,125,15,0x5f6763);road(-70,-190,-70,110,6,0x7a827e);
+var tg=new THREE.SphereGeometry(4.2,8,6),tm=new THREE.MeshLambertMaterial({color:0x3f7a46});
+for(var x=-10;x<525;x+=8){[-8.5,9,-12].forEach(function(o,k){if(k===2&&x%24)return;var j=Math.sin(x*12.9+k*7)*1.5,t=new THREE.Mesh(tg,tm);t.position.set(x+j,3.2,rz(x)+o+j);t.scale.y=1.2;t.castShadow=true;scene.add(t)})}
+
+/* scenery: fields, groves, gardens, lane marks */
+var sm;
+function tint(){var th=document.documentElement.getAttribute("data-theme"),dk=th==="dark"||(th!=="light"&&matchMedia("(prefers-color-scheme:dark)").matches),k=dk?.55:1;(sm||[]).forEach(function(o){o.m.color.copy(o.c).multiplyScalar(k)})}
+(function(){sm=[];
+function SM(col){var m=new THREE.MeshLambertMaterial({color:col});sm.push({m:m,c:new THREE.Color(col)});return m}
+function box(x0,z0,x1,z1,y,hh,col){var m=new THREE.Mesh(new THREE.BoxGeometry(x1-x0,hh,z1-z0),SM(col));m.position.set((x0+x1)/2,y,(z0+z1)/2);m.receiveShadow=true;scene.add(m)}
+var FC=[0x9c5a3c,0x7aa24f,0xb88a4e,0x8b5a3a,0x93b55a],i,j;
+for(i=0;i<7;i++){box(-560,-230+i*56,-231,-230+i*56+54,.12,.3,FC[i%5]);box(661,-230+i*56,900,-230+i*56+54,.12,.3,FC[(i+2)%5])}
+for(j=0;j<10;j++){var x0=-230+j*89;box(x0,161,x0+86,330,.12,.3,FC[(j+1)%5]);box(x0,-400,x0+86,-231,.12,.3,FC[(j+3)%5])}
+box(-214,-220,-80,-53,.13,.3,0xc9a46c);box(-54,-225,3,-184,.2,.3,0xbdb7a8);
+box(-50,1,0,73,.35,.5,0x6fa05a);box(-44,8,-6,32,.5,.6,0x4d8f93);box(-44,44,-6,70,.5,.6,0x4d8f93);
+box(-62,-150,-21,-73,.35,.5,0x7ea25a);box(-56,-144,-27,-112,.5,.4,0xb08a5a);box(-56,-106,-27,-79,.5,.4,0xb08a5a);
+box(73,-73,95,-43,.35,.5,0x6fa05a);box(401,-129,423,-71,.35,.5,0x6fa05a);
+for(var x=-8;x<525;x+=10){if(x>75&&x<100)continue;var q=new THREE.Mesh(new THREE.BoxGeometry(4,.2,.5),SM(0xf4f1e4));q.position.set(x,.5,rz(x));q.rotation.y=.0555;scene.add(q)}
+var rb=new THREE.Mesh(new THREE.CylinderGeometry(11,11,.5,28),SM(0x6c7470));rb.position.set(89,.3,4);scene.add(rb);
+var rg=new THREE.Mesh(new THREE.CylinderGeometry(6,6,1,24),SM(0x5e9a52));rg.position.set(89,.5,4);scene.add(rg);
+function grove(x0,z0,x1,z1,n,s){var im=new THREE.InstancedMesh(new THREE.SphereGeometry(1,7,5),new THREE.MeshLambertMaterial({color:0xffffff}),n),d=new THREE.Object3D(),c=new THREE.Color();
+ for(var k=0;k<n;k++){var a=Math.sin(k*12.9898+s)*43758.5453;a-=Math.floor(a);var b=Math.sin(k*78.233+s*3.1)*12543.1;b-=Math.floor(b);var r=3+a*3.5;d.position.set(x0+(x1-x0)*a,r*.9+1,z0+(z1-z0)*b);d.scale.set(r,r*1.15,r);d.updateMatrix();im.setMatrixAt(k,d.matrix);im.setColorAt(k,c.setHSL(.3+b*.06,.5,.2+a*.12))}
+ im.castShadow=true;im.receiveShadow=true;scene.add(im)}
+grove(-100,-300,60,-218,150,1);grove(110,-200,300,-65,300,2);grove(95,20,146,112,60,3);grove(-70,100,40,150,50,4);grove(300,5,420,60,50,5);grove(402,-128,422,-72,12,7);grove(-230,-60,-80,150,70,8);
+tint()})();
+var pick=[],mats={},labels={},cat="All",showLabels=true;
+function tex(draw,w,h){var c=document.createElement("canvas");c.width=w;c.height=h;draw(c.getContext("2d"),w,h);return new THREE.CanvasTexture(c)}
+function label(t){var x=document.createElement("canvas").getContext("2d");x.font="600 40px Instrument Sans,system-ui,sans-serif";var w=Math.ceil(x.measureText(t).width)+40;
+ var s=new THREE.Sprite(new THREE.SpriteMaterial({map:tex(function(g,W,H){g.font="600 40px Instrument Sans,system-ui,sans-serif";g.fillStyle=css("--surface");g.strokeStyle=css("--line");g.lineWidth=3;g.fillRect(2,2,W-4,H-4);g.strokeRect(2,2,W-4,H-4);g.fillStyle=css("--ink");g.textBaseline="middle";g.fillText(t,20,38)},w,72),depthTest:false}));s.scale.set(w/4.4,72/4.4,1);return s}
+function pin(t,col){var s=new THREE.Sprite(new THREE.SpriteMaterial({map:tex(function(g){g.fillStyle=col;g.beginPath();g.arc(64,64,54,0,7);g.fill();g.lineWidth=10;g.strokeStyle="#fff";g.stroke();g.fillStyle="#fff";g.font="700 64px sans-serif";g.textAlign="center";g.textBaseline="middle";g.fillText(t,64,68)},128,128),depthTest:false}));s.scale.set(26,26,1);return s}
+function rs(r,ho){var s=new THREE.Shape();s.moveTo(r[0],-r[1]);s.lineTo(r[2],-r[1]);s.lineTo(r[2],-r[3]);s.lineTo(r[0],-r[3]);s.closePath();
+ if(ho){var p=new THREE.Path();p.moveTo(ho[0],-ho[1]);p.lineTo(ho[0],-ho[3]);p.lineTo(ho[2],-ho[3]);p.lineTo(ho[2],-ho[1]);p.closePath();s.holes.push(p)}return s}
+function build(r,h,ho,col,id){var g=new THREE.ExtrudeGeometry(rs(r,ho),{depth:h,bevelEnabled:false});g.rotateX(-Math.PI/2);
+ var m=new THREE.MeshLambertMaterial({color:col,transparent:true}),b=new THREE.Mesh(g,m);b.castShadow=b.receiveShadow=true;scene.add(b);
+ var e=new THREE.LineSegments(new THREE.EdgesGeometry(g),new THREE.LineBasicMaterial({color:0x10231f,transparent:true,opacity:.3}));scene.add(e);
+ if(id){b.userData.id=id;pick.push(b);(mats[id]=mats[id]||[]).push(m,e.material)}}
+FILL.forEach(function(f){build(f[0],f[1],null,0xb7b0a2,null)});
+P.forEach(function(p,i){p.r.forEach(function(r){build(r,p.h,p.hole,COL[p.cat],p.id)});
+ var s=label(p.s);s.position.set(p.x,p.h+14+(i%2)*9,p.z);scene.add(s);labels[p.id]=s});
+
+var chips=$("chips"),cats=["All"];P.forEach(function(p){if(cats.indexOf(p.cat)<0)cats.push(p.cat)});
+chips.innerHTML='<label><input type="checkbox" id="lab" checked> Label</label>'+cats.map(function(c){return '<button type="button" data-c="'+c+'" aria-pressed="'+(c==="All")+'">'+c+'</button>'}).join("");
+function applyFilter(){P.forEach(function(p){var on=cat==="All"||p.cat===cat;mats[p.id].forEach(function(m){m.opacity=on?(m.type==="LineBasicMaterial"?.3:1):.15});labels[p.id].visible=showLabels&&on});
+ Array.prototype.forEach.call(chips.querySelectorAll("button"),function(b){b.setAttribute("aria-pressed",b.getAttribute("data-c")===cat)});drawer()}
+chips.onclick=function(e){var c=e.target.getAttribute&&e.target.getAttribute("data-c");if(c){cat=c;applyFilter()}};
+$("lab").onchange=function(){showLabels=this.checked;applyFilter()};
+function drawer(){$("drawer").innerHTML=P.filter(function(p){return cat==="All"||p.cat===cat}).map(function(p){return '<button type="button" data-id="'+p.id+'">'+esc(p.name)+'</button>'}).join("")}
+$("explore").onclick=function(){var d=$("drawer"),o=d.style.display==="block";d.style.display=o?"none":"block";this.setAttribute("aria-expanded",!o)};
+$("drawer").onclick=function(e){var i=e.target.getAttribute&&e.target.getAttribute("data-id");if(i){select(i);if(innerWidth<760)this.style.display="none"}};
+
+var q=$("q"),res=$("res");
+q.oninput=function(){var v=q.value.toLowerCase().trim(),r=[];if(v)P.forEach(function(p){if(p.name.toLowerCase().indexOf(v)>-1)r.push([p,""]);else p.tags.forEach(function(t){if(t.toLowerCase().indexOf(v)>-1&&!r.some(function(x){return x[0]===p}))r.push([p,t])})});
+ res.style.display=v?"block":"none";res.innerHTML=r.length?r.slice(0,6).map(function(x){return '<button type="button" data-id="'+x[0].id+'">'+esc(x[1]||x[0].name)+'<small>'+(x[1]?esc(x[0].name):esc(x[0].cat))+'</small></button>'}).join(""):'<button type="button" disabled>No match. Try a shorter word.</button>'};
+res.onclick=function(e){var b=e.target.closest("button");if(b&&b.getAttribute("data-id")){select(b.getAttribute("data-id"));res.style.display="none";q.value=""}};
+
+/* walking network: nodes are junctions, edges are roads and lanes */
+var me=null;
+road(84,rz(84),84,-32,5,0x737b77);road(150,rz(150),150,-32,5,0x737b77);road(197.5,rz(197.5),197.5,90,4.5,0x737b77);road(270,rz(270),270,38,4.5,0x737b77);road(412,rz(412),412,-36,5,0x737b77);
+var N={r1_n:[5,-198],r1_a:[5,-138],r1_b:[5,-121],r1_c:[5,-88],r1_d:[5,-14],r1_m:[5,rz(5)],r1_e:[5,40],r1_s:[5,100],m_h:[84,rz(84)],rb:[89,rz(89)],m150:[150,rz(150)],m187:[187,rz(187)],m197:[197.5,rz(197.5)],m222:[222,rz(222)],m256:[256,rz(256)],m270:[270,rz(270)],m412:[412,rz(412)],gate:[530,rz(530)],h:[84,-32],w:[150,-32],l197:[197.5,60],l197b:[197.5,90],l270:[270,38],mit:[412,-36]};
+var CH=[["r1_n","r1_a","r1_b","r1_c","r1_d","r1_m","r1_e","r1_s"],["r1_m","m_h","rb","m150","m187","m197","m222","m256","m270","m412","gate"],["m_h","h"],["m150","w"],["m197","l197","l197b"],["m270","l270"],["m412","mit"]];
+var ADJ={};CH.forEach(function(c){for(var i=0;i<c.length-1;i++){var a=c[i],b=c[i+1],d=Math.hypot(N[a][0]-N[b][0],N[a][1]-N[b][1]);(ADJ[a]=ADJ[a]||[]).push([b,d]);(ADJ[b]=ADJ[b]||[]).push([a,d])}});
+var ACC={main:[10,40,"r1_e"],annex:[-13,-121,"r1_b"],civil:[-20,-198,"r1_n"],agri:[4,-138,"r1_a"],library:[8,-88,"r1_c"],play:[12,-14,"r1_d"],girls:[84,-32,"h"],wait:[150,-32,"w"],ef:[197,90,"l197b"],mba:[187,16,"m187"],food:[222,12,"m222"],xerox:[256,14,"m256"],ias:[259,38,"l270"],mit2:[412,-36,"mit"],gate:[522,-25,"gate"]};
+function nearestNode(x,z){var b=null,bd=1e9;for(var k in N){var d=Math.hypot(N[k][0]-x,N[k][1]-z);if(d<bd){bd=d;b=k}}return b}
+function walk(a,b){var D={},prev={},done={},Q=[a];D[a]=0;while(Q.length){Q.sort(function(p,q){return D[p]-D[q]});var u=Q.shift();if(done[u])continue;done[u]=1;if(u===b)break;(ADJ[u]||[]).forEach(function(e){var nd=D[u]+e[1];if(D[e[0]]===undefined||nd<D[e[0]]){D[e[0]]=nd;prev[e[0]]=u;Q.push(e[0])}})}
+ var p=[b];while(p[0]!==a&&prev[p[0]]!==undefined)p.unshift(prev[p[0]]);return p}
+function legPath(A,B){var ea=A.acc||ACC[A.id],eb=B.acc||ACC[B.id],pts=[[ea[0],ea[1]]];
+ walk(ea[2],eb[2]).forEach(function(k){pts.push(N[k])});pts.push([eb[0],eb[1]]);
+ var cp=new THREE.CurvePath(),pv=null;pts.forEach(function(q){var v=new THREE.Vector3(q[0],.9,q[1]);if(pv&&pv.distanceTo(v)>.01)cp.add(new THREE.LineCurve3(pv,v));pv=v});
+ if(!cp.curves.length)cp.add(new THREE.LineCurve3(new THREE.Vector3(ea[0],.9,ea[1]),new THREE.Vector3(ea[0]+.1,.9,ea[1])));return cp}
+function drawLeg(c){var col=new THREE.Color(css("--route"));c.curves.forEach(function(s){var a=s.v1,b=s.v2,L=a.distanceTo(b),m=new THREE.Mesh(new THREE.BoxGeometry(L+1.6,.5,2.6),new THREE.MeshBasicMaterial({color:col}));m.position.copy(a).add(b).multiplyScalar(.5);m.position.y=1;m.rotation.y=-Math.atan2(b.z-a.z,b.x-a.x);scene.add(m);routeObjs.push(m);
+ var j=new THREE.Mesh(new THREE.CylinderGeometry(1.5,1.5,.5,12),new THREE.MeshBasicMaterial({color:col}));j.position.set(b.x,1,b.z);scene.add(j);routeObjs.push(j)})}
+var sel=null,start=null,end=null,stops=[],marks=[],routeObjs=[],you=null,goalT=new THREE.Vector3(),goalC=new THREE.Vector3(),flying=false,curves=[],tt=0,dot=null;
+function fly(a,span){goalT.set(a.x,0,a.z);goalC.set(a.x-span*.2,span*1.1,a.z+span*.8);flying=true}
+function select(id){sel=byId(id);fly(sel,Math.max(150,Math.sqrt(sel.r[0][2]*0+4000)*3));render()}
+function pts(){var a=[];if(start)a.push(start);stops.forEach(function(s){a.push(s)});if(end)a.push(end);return a}
+function render(){
+ marks.concat(routeObjs).forEach(function(o){scene.remove(o)});marks=[];routeObjs=[];curves=[];
+ function mk(p,t,c){var s=pin(t,c);s.position.set(p.x,p.h+36,p.z);scene.add(s);marks.push(s)}
+ if(sel)mk(sel,"•","#8a6fd1");if(start)mk(start,"S","#1fa855");if(end)mk(end,"E","#e03b3b");stops.forEach(function(s,i){mk(s,String.fromCharCode(65+i),"#f2b400")});
+ var a=pts(),total=0;
+ for(var i=0;i<a.length-1;i++){var c=legPath(a[i],a[i+1]);
+  curves.push(c);drawLeg(c);total+=c.getLength()}
+ if(!dot){dot=new THREE.Mesh(new THREE.SphereGeometry(4,12,12),new THREE.MeshBasicMaterial({color:0xffffff}));scene.add(dot)}dot.visible=curves.length>0;
+ var h="";
+ if(sel){h+='<h2>'+esc(sel.name)+'</h2><p>'+esc(sel.cat)+'. '+esc(sel.d2)+(sel.tags.length>1?' Inside: '+esc(sel.tags.join(", "))+'.':'')+'</p><div class="row"><button class="pri" data-a="s">Set as start</button><button data-a="e">Set as end</button><button data-a="a">Add stop</button>'+(me?'<button data-a="m">From my location</button>':'')+'<a target="_blank" rel="noopener" href="https://www.google.com/maps/dir/?api=1&destination='+sel.lat.toFixed(6)+','+sel.lng.toFixed(6)+'&travelmode=walking">Google Maps</a></div>'}
+ else h+='<h2>Where to?</h2><p>Search above or tap a building on the map. Then set a start and an end to see your route.</p>';
+ if(a.length>1)h+='<div class="sum"><b>'+Math.round(total)+' m · '+Math.max(1,Math.round(total/80))+' min</b><br><span style="color:var(--muted)">'+a.map(function(p){return esc(p.s)}).join(" → ")+'</span><div class="row" style="margin-top:8px"><button data-a="c">Clear route</button></div></div>';
+ $("card").innerHTML=h}
+$("card").onclick=function(e){var k=e.target.getAttribute&&e.target.getAttribute("data-a");if(!k)return;
+ if(k==="m")start={id:"you",name:"My location",s:"My location",x:me.x,z:me.z,h:0,acc:[me.x,me.z,nearestNode(me.x,me.z)]};if(k==="s")start=sel;if(k==="e")end=sel;if(k==="a"&&sel&&stops.indexOf(sel)<0)stops.push(sel);if(k==="c"){start=end=null;stops=[]}
+ render();var a=pts();if(a.length>1){var mx=0,mz=0;a.forEach(function(p){mx+=p.x;mz+=p.z});fly({x:mx/a.length,z:mz/a.length},Math.max(160,dist(a[0],a[a.length-1])*1.1))}};
+
+$("you").onclick=function(){try{navigator.geolocation.getCurrentPosition(function(g){var p={x:(g.coords.longitude-LNG0)*109100,z:-(g.coords.latitude-LAT0)*110574};
+ if(Math.hypot(p.x-200,p.z+40)>1500){alert("You are not on the campus right now, so your position cannot be shown on this map.");return}
+ me={x:p.x,z:p.z};if(you)scene.remove(you);you=pin("◎","#2f7df6");render();you.position.set(p.x,18,p.z);scene.add(you);fly(p,200)},function(){alert("Location is blocked. Allow location access in your browser to see where you are.")})}catch(e){}};
+var ray=new THREE.Raycaster(),dn=null,cv=renderer.domElement;
+cv.addEventListener("pointerdown",function(e){dn=[e.clientX,e.clientY];flying=false});
+cv.addEventListener("pointerup",function(e){if(!dn||Math.hypot(e.clientX-dn[0],e.clientY-dn[1])>5)return;var r=cv.getBoundingClientRect();
+ ray.setFromCamera(new THREE.Vector2((e.clientX-r.left)/r.width*2-1,-((e.clientY-r.top)/r.height)*2+1),camera);var h=ray.intersectObjects(pick)[0];if(h)select(h.object.userData.id)});
+function resize(){var w=stage.clientWidth,h=stage.clientHeight;renderer.setSize(w,h);camera.aspect=w/h;camera.updateProjectionMatrix()}addEventListener("resize",resize);
+var still=matchMedia("(prefers-reduced-motion:reduce)").matches;
+resize();var d=Math.min(2400,Math.max(520,1000/camera.aspect));camera.position.set(210,d*.95,-40+d*.3);controls.target.set(210,0,-40);applyFilter();render();
+(function loop(){requestAnimationFrame(loop);if(flying&&!still){camera.position.lerp(goalC,.07);controls.target.lerp(goalT,.07);if(camera.position.distanceTo(goalC)<1)flying=false}else if(flying){camera.position.copy(goalC);controls.target.copy(goalT);flying=false}
+ if(curves.length&&dot){tt=(tt+.003)%curves.length;var k=Math.floor(tt);(dot.position.copy(curves[k].getPointAt(tt-k)),dot.position.y+=3)}controls.update();renderer.render(scene,camera)})();
+</script>
+</body>
+</html>
